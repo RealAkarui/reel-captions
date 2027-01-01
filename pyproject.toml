@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reel-captions"
+version = "0.1.0"
+description = "Add Arabic and English word-by-word captions to reels, on your own computer."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE", "src/reelcaps/fonts/OFL.txt"]
+authors = [{ name = "RealAkarui" }]
+dependencies = ["faster-whisper>=1.0"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+reelcaps = "reelcaps.cli:main"
+
+[tool.setuptools.package-data]
+reelcaps = ["fonts/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
