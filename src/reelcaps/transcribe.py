@@ -11,13 +11,29 @@ from .video import VideoError, read_audio
 def transcribe(video: Path, model_name: str = "small", language: str | None = None) -> list[Word]:
     # Imported here because it is slow to load and not needed with --srt.
     import numpy as np
-    from faster_whisper import WhisperModel
 
     # Read the sound with FFmpeg, because faster-whisper's own reader breaks on
     # some versions of the PyAV library.
     audio = np.frombuffer(read_audio(video), dtype=np.float32)
     try:
-        model = WhisperModel(model_name, device="auto", compute_type="auto")
+        return _listen(audio, model_name, language, "auto")
+    except RuntimeError:
+        # Many PCs have an NVIDIA card but not the CUDA files Whisper needs to use it.
+        # That only shows up once it starts listening, not when the model loads.
+        print("The graphics card could not be used, so the processor is doing the work instead...")
+    try:
+        return _listen(audio, model_name, language, "cpu")
+    except RuntimeError as error:
+        raise VideoError(f"The speech model stopped working.\nDetails: {error}") from error
+
+
+def _listen(audio, model_name: str, language: str | None, device: str) -> list[Word]:
+    from faster_whisper import WhisperModel
+
+    try:
+        model = WhisperModel(model_name, device=device, compute_type="auto")
+    except RuntimeError:
+        raise
     except Exception as error:
         raise VideoError(
             f"Could not load the speech model '{model_name}'. The first run needs internet to "
@@ -26,6 +42,7 @@ def transcribe(video: Path, model_name: str = "small", language: str | None = No
     segments, _ = model.transcribe(
         audio, language=language, word_timestamps=True, vad_filter=True
     )
+    # Listening happens while this loop runs, so it has to stay inside this function.
     return join_pieces(word for segment in segments for word in segment.words or [])
 
 

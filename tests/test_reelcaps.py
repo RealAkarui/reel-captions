@@ -67,6 +67,22 @@ def test_joins_split_words():
     assert words == [Word("A.I.", 0, 3), Word("Editor", 3, 4)]
 
 
+def test_uses_processor_when_graphics_card_fails(monkeypatch):
+    pytest.importorskip("numpy")
+    devices = []
+
+    def listen(audio, model_name, language, device):
+        devices.append(device)
+        if device != "cpu":
+            raise RuntimeError("Library cublas64_12.dll is not found or cannot be loaded")
+        return WORDS
+
+    monkeypatch.setattr(transcribe, "read_audio", lambda video: b"\0" * 8)
+    monkeypatch.setattr(transcribe, "_listen", listen)
+    assert transcribe.transcribe("clip.mp4") == WORDS
+    assert devices == ["auto", "cpu"]
+
+
 @pytest.fixture
 def clip(tmp_path):
     path = tmp_path / "my reel's clip.mp4"
